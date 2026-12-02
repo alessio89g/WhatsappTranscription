@@ -17,6 +17,7 @@ const {
     DisconnectReason,
     Browsers,
     fetchLatestBaileysVersion,
+    fetchLatestWaWebVersion,
     downloadMediaMessage,
     makeCacheableSignalKeyStore,
     useMultiFileAuthState,
@@ -29,10 +30,6 @@ process.env.TZ = process.env.TZ || 'Europe/Rome';
 /* ------------------------------------------------------------------ */
 /* Logging                                                             */
 /* ------------------------------------------------------------------ */
-
-function logWithTimestamp(...args) {
-    console.log(`[${new Date().toISOString()}]`, ...args);
-}
 
 // Logger interno di Baileys: silenzioso per default, alzalo con BAILEYS_LOG_LEVEL=debug
 const baileysLogger = pino({ level: process.env.BAILEYS_LOG_LEVEL || 'silent' });
@@ -56,14 +53,14 @@ const allowedGroups = (process.env.GROUPS || '')
 const excludedList = (process.env.EXCLUDED_GROUPS || '')
     .split(',').map(s => s.trim()).filter(Boolean);
 
-logWithTimestamp('[INIT] PATH_AUDIO      =', PATH_AUDIO);
-logWithTimestamp('[INIT] SESSION_PATH    =', SESSION_PATH);
-logWithTimestamp('[INIT] TRANSCRIBE_URL  =', TRANSCRIBE_URL);
-logWithTimestamp('[INIT] GROUPS          =', process.env.GROUPS);
-logWithTimestamp('[INIT] EXCLUDED_GROUPS =', process.env.EXCLUDED_GROUPS);
-logWithTimestamp('[INIT] SHOW_CHAT_IDS   =', SHOW_CHAT_IDS);
-logWithTimestamp('[INIT] ONLY_PTT        =', ONLY_PTT);
-logWithTimestamp('[INIT] TZ              =', process.env.TZ);
+console.log('[INIT] PATH_AUDIO      =', PATH_AUDIO);
+console.log('[INIT] SESSION_PATH    =', SESSION_PATH);
+console.log('[INIT] TRANSCRIBE_URL  =', TRANSCRIBE_URL);
+console.log('[INIT] GROUPS          =', process.env.GROUPS);
+console.log('[INIT] EXCLUDED_GROUPS =', process.env.EXCLUDED_GROUPS);
+console.log('[INIT] SHOW_CHAT_IDS   =', SHOW_CHAT_IDS);
+console.log('[INIT] ONLY_PTT        =', ONLY_PTT);
+console.log('[INIT] TZ              =', process.env.TZ);
 
 /* ------------------------------------------------------------------ */
 /* Utility                                                             */
@@ -118,7 +115,7 @@ async function getAudioDuration(filePath) {
         const value = parseFloat(stdout);
         return Number.isFinite(value) ? value : null;
     } catch (error) {
-        logWithTimestamp(`[WARN] ffprobe fallito su ${filePath}: ${error.message}`);
+        console.log(`[WARN] ffprobe fallito su ${filePath}: ${error.message}`);
         return null;
     }
 }
@@ -191,13 +188,13 @@ async function processAudioMessage(sock, msg, content, audioMessage) {
     const chatType = isGroup ? 'group' : 'user';
 
     const declaredSeconds = audioMessage.seconds || 0;
-    logWithTimestamp(
-        `${new Date().toISOString()}|${chatType}| (audio ricevuto) - Chat ID: ${safeChatId} ` +
+    console.log(
+        `${chatType}| (audio ricevuto) - Chat ID: ${safeChatId} ` +
         `- ptt=${!!audioMessage.ptt} - durata dichiarata=${declaredSeconds}s`
     );
 
     if (MAX_AUDIO_SEC > 0 && declaredSeconds > MAX_AUDIO_SEC) {
-        logWithTimestamp(`[INFO] Audio troppo lungo (${declaredSeconds}s > ${MAX_AUDIO_SEC}s), salto`);
+        console.log(`[INFO] Audio troppo lungo (${declaredSeconds}s > ${MAX_AUDIO_SEC}s), salto`);
         return;
     }
 
@@ -207,7 +204,7 @@ async function processAudioMessage(sock, msg, content, audioMessage) {
 
     try {
         // --- Download: nessun browser, decrittazione fatta da Baileys in memoria ---
-        logWithTimestamp('[DEBUG] Download media...');
+        console.log('[DEBUG] Download media...');
         const startDownload = Date.now();
 
         const buffer = await downloadMediaMessage(
@@ -222,10 +219,10 @@ async function processAudioMessage(sock, msg, content, audioMessage) {
         );
 
         if (!buffer || !buffer.length) {
-            logWithTimestamp('[ERRORE] Buffer audio vuoto, salto');
+            console.log('[ERRORE] Buffer audio vuoto, salto');
             return;
         }
-        logWithTimestamp(
+        console.log(
             `[DEBUG] Download completato: ${buffer.length} byte in ` +
             `${((Date.now() - startDownload) / 1000).toFixed(2)}s`
         );
@@ -235,7 +232,7 @@ async function processAudioMessage(sock, msg, content, audioMessage) {
         // --- Conversione ---
         await convertToWav(rawFile, wavFile);
         const wavDuration = await getAudioDuration(wavFile);
-        logWithTimestamp(
+        console.log(
             `[INFO] Convertito in wav 16kHz mono` +
             (wavDuration !== null ? ` (${wavDuration.toFixed(2)}s)` : '')
         );
@@ -246,13 +243,13 @@ async function processAudioMessage(sock, msg, content, audioMessage) {
         const elapsed = (Date.now() - startTime) / 1000;
         const audioDuration = wavDuration || declaredSeconds || 0;
 
-        logWithTimestamp(
+        console.log(
             `[INFO] Tempo di elaborazione: ${elapsed.toFixed(2)} secondi ` +
             `per un audio di ${audioDuration.toFixed(2)} secondi`
         );
 
         if (!transcription) {
-            logWithTimestamp('[INFO] Trascrizione vuota, nessuna risposta inviata');
+            console.log('[INFO] Trascrizione vuota, nessuna risposta inviata');
             return;
         }
 
@@ -261,20 +258,20 @@ async function processAudioMessage(sock, msg, content, audioMessage) {
             { text: `🗣️ *Trascrizione Automatica Nota Vocale:*\n\n${transcription}` },
             { quoted: msg }
         );
-        logWithTimestamp('[DEBUG] Risposta inviata con successo');
+        console.log('[DEBUG] Risposta inviata con successo');
 
     } catch (error) {
-        logWithTimestamp(`[ERRORE] Elaborazione audio fallita: ${error.message}`);
+        console.log(`[ERRORE] Elaborazione audio fallita: ${error.message}`);
         if (error.response) {
-            logWithTimestamp(
+            console.log(
                 `[ERRORE] Risposta server: ${error.response.status} - ` +
                 `${JSON.stringify(error.response.data)}`
             );
         }
         if (error.code === 'ECONNREFUSED') {
-            logWithTimestamp(`[ERRORE] Connessione rifiutata: il server Python non risponde su ${TRANSCRIBE_URL}`);
+            console.log(`[ERRORE] Connessione rifiutata: il server Python non risponde su ${TRANSCRIBE_URL}`);
         }
-        if (error.stack) logWithTimestamp(error.stack);
+        if (error.stack) console.log(error.stack);
     } finally {
         await safeUnlink(rawFile);
         await safeUnlink(wavFile);
@@ -297,18 +294,18 @@ async function handleMessage(sock, msg) {
     if (!audioMessage) return;                            // filtro PRIMA di scaricare qualsiasi cosa
 
     if (ONLY_PTT && !audioMessage.ptt) {
-        logWithTimestamp('[DEBUG] Audio non-ptt e ONLY_PTT=true, salto');
+        console.log('[DEBUG] Audio non-ptt e ONLY_PTT=true, salto');
         return;
     }
 
     if (msg.key.fromMe && !TRANSCRIBE_OWN) {
-        logWithTimestamp('[DEBUG] Messaggio inviato da me e TRANSCRIBE_OWN_MESSAGES=false, salto');
+        console.log('[DEBUG] Messaggio inviato da me e TRANSCRIBE_OWN_MESSAGES=false, salto');
         return;
     }
 
     const isGroup = jid.endsWith('@g.us');
     if (!shouldTranscribeChat(jid, isGroup)) {
-        logWithTimestamp(`[DEBUG] Chat non abilitata alla trascrizione: ${getSafeChatId(jid, isGroup)}`);
+        console.log(`[DEBUG] Chat non abilitata alla trascrizione: ${getSafeChatId(jid, isGroup)}`);
         return;
     }
 
@@ -347,13 +344,16 @@ async function startSock() {
 
     const { state, saveCreds } = await useMultiFileAuthState(SESSION_PATH);
 
-    let version;
-    try {
-        const latest = await fetchLatestBaileysVersion();
-        version = latest.version;
-        logWithTimestamp(`[INIT] Versione protocollo WhatsApp: ${version.join('.')}`);
-    } catch (error) {
-        logWithTimestamp(`[WARN] fetchLatestBaileysVersion fallita (${error.message}), uso il default della libreria`);
+    const versionRequestOptions = { signal: AbortSignal.timeout(8000) };
+    const webVersion = await fetchLatestWaWebVersion(versionRequestOptions);
+    let version = webVersion.version;
+    if (webVersion.isLatest) {
+        console.log(`[INIT] Versione protocollo WhatsApp Web: ${version.join('.')}`);
+    } else {
+        const fallback = await fetchLatestBaileysVersion({ signal: AbortSignal.timeout(8000) });
+        version = fallback.version;
+        const source = fallback.isLatest ? 'repository Baileys' : 'default di Baileys';
+        console.log(`[WARN] Versione WhatsApp Web non disponibile: uso ${source} (${version.join('.')})`);
     }
 
     const sock = makeWASocket({
@@ -379,13 +379,13 @@ async function startSock() {
         const { connection, lastDisconnect, qr } = update;
 
         if (qr) {
-            logWithTimestamp('Scan this QR code with your phone:');
+            console.log('Scan this QR code with your phone:');
             qrcode.generate(qr, { small: true });
         }
 
         if (connection === 'open') {
             reconnectAttempts = 0;
-            logWithTimestamp('WhatsApp client is ready!');
+            console.log('WhatsApp client is ready!');
         }
 
         if (connection === 'close') {
@@ -393,24 +393,24 @@ async function startSock() {
                 && lastDisconnect.error.output && lastDisconnect.error.output.statusCode;
 
             if (shuttingDown) {
-                logWithTimestamp('[INFO] Connessione chiusa durante lo shutdown');
+                console.log('[INFO] Connessione chiusa durante lo shutdown');
                 return;
             }
 
             if (statusCode === DisconnectReason.loggedOut) {
-                logWithTimestamp('[FATAL] Sessione terminata dal telefono (logged out).');
-                logWithTimestamp(`[FATAL] Cancella il contenuto di ${SESSION_PATH} e riavvia per riscansionare il QR.`);
+                console.log('[FATAL] Sessione terminata dal telefono (logged out).');
+                console.log(`[FATAL] Cancella il contenuto di ${SESSION_PATH} e riavvia per riscansionare il QR.`);
                 return; // niente reconnect loop: servirebbe comunque un nuovo QR
             }
 
             reconnectAttempts += 1;
             const delay = Math.min(30000, 2000 * reconnectAttempts);
-            logWithTimestamp(
+            console.log(
                 `[WARN] Connessione chiusa (status=${statusCode}). ` +
                 `Riconnessione #${reconnectAttempts} tra ${delay}ms`
             );
             setTimeout(() => {
-                startSock().catch(err => logWithTimestamp(`[FATAL] Riconnessione fallita: ${err.message}`));
+                startSock().catch(err => console.log(`[FATAL] Riconnessione fallita: ${err.message}`));
             }, delay);
         }
     });
@@ -424,8 +424,8 @@ async function startSock() {
             try {
                 await handleMessage(sock, msg);
             } catch (error) {
-                logWithTimestamp(`[ERRORE] Generale: ${error.message}`);
-                if (error.stack) logWithTimestamp(error.stack);
+                console.log(`[ERRORE] Generale: ${error.message}`);
+                if (error.stack) console.log(error.stack);
             }
         }
     });
@@ -438,17 +438,17 @@ async function startSock() {
 /* ------------------------------------------------------------------ */
 
 process.on('unhandledRejection', (reason) => {
-    logWithTimestamp('[FATAL] Unhandled Rejection:', reason && reason.stack ? reason.stack : reason);
+    console.log('[FATAL] Unhandled Rejection:', reason && reason.stack ? reason.stack : reason);
 });
 
 process.on('uncaughtException', (error) => {
-    logWithTimestamp('[FATAL] Uncaught Exception:', error && error.stack ? error.stack : error);
+    console.log('[FATAL] Uncaught Exception:', error && error.stack ? error.stack : error);
 });
 
 function shutdown(signal) {
     if (shuttingDown) return;
     shuttingDown = true;
-    logWithTimestamp(`[INFO] Ricevuto ${signal}, chiusura in corso...`);
+    console.log(`[INFO] Ricevuto ${signal}, chiusura in corso...`);
     try {
         if (currentSock) currentSock.end(undefined);
     } catch (_) {}
@@ -459,7 +459,7 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
 startSock().catch((error) => {
-    logWithTimestamp(`[FATAL] Avvio fallito: ${error.message}`);
-    if (error.stack) logWithTimestamp(error.stack);
+    console.log(`[FATAL] Avvio fallito: ${error.message}`);
+    if (error.stack) console.log(error.stack);
     process.exit(1);
 });

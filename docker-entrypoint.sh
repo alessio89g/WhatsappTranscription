@@ -5,7 +5,7 @@ PATH_AUDIO="${PATH_AUDIO:-/tmp}"
 SESSION_PATH="${SESSION_PATH:-/app/session_data/baileys_auth}"
 
 log() {
-    echo "[$(date --iso-8601=seconds)] [ENTRYPOINT] $*"
+    echo "[ENTRYPOINT] $*"
 }
 
 log "Preparazione directory..."

@@ -62,6 +62,22 @@ COPY index.js /app/
 COPY server/app.py /app/server/
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
+# Docker registra gia l'orario. Mantieni il livello e il testo di Supervisor.
+RUN <<'SUPERVISOR_LOG_FORMAT' /usr/bin/python3
+from pathlib import Path
+
+path = Path("/usr/lib/python3/dist-packages/supervisor/options.py")
+old_format = b"format = '%(asctime)s %(levelname)s %(message)s\\n'"
+new_format = b"format = '%(levelname)s %(message)s\\n'"
+
+source = path.read_bytes()
+if source.count(old_format) != 1:
+    raise SystemExit("Formato dell'activity log di Supervisor inatteso")
+patched = source.replace(old_format, new_format)
+compile(patched, str(path), "exec")
+path.write_bytes(patched)
+SUPERVISOR_LOG_FORMAT
+
 # L'entrypoint va FUORI da /app: /app viene sovrascritto dal bind mount
 # del compose, e un file con CRLF (Windows) renderebbe il container non avviabile.
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
