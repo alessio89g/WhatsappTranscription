@@ -12,7 +12,7 @@ La quasi totalità del codice è stata generata da AI (DeepSeek e Claude); io ho
 
 ## Panoramica
 
-Questo progetto implementa un bot WhatsApp che ascolta i messaggi vocali in arrivo, li converte in formato audio appropriato e li trascrive utilizzando servizi di riconoscimento vocale. La trascrizione viene poi inviata come risposta al messaggio originale.
+Questo progetto implementa un bot WhatsApp che ascolta i messaggi vocali in arrivo, li converte in formato audio appropriato e li trascrive utilizzando servizi di riconoscimento vocale. La trascrizione viene poi inviata come risposta al messaggio originale. <br>
 Il file logFix.cmd ripara i log corrotti (problema documentato di Docker Desktop)
 
 ---
